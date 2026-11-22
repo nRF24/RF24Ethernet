@@ -60,7 +60,7 @@ RF52EthernetClass RF24Ethernet(radio, network, mesh);
 EthernetServer server = EthernetServer(1000);
 
 // The aWOT application: holds the routes and processes requests
-App app;
+HttpServer app;
 
 bool led_state = 0;
 
