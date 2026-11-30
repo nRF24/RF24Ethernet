@@ -248,6 +248,12 @@ err_t RF24Client::srecv_callback(void* arg, struct tcp_pcb* tpcb, struct pbuf* p
         return ERR_OK;
     }
 
+    // Waiting connections would share the spare buffer and could mix up their requests. lwIP
+    // keeps refused data and offers it again once this connection is the active one.
+    if (tpcb != myPcb) {
+        return ERR_MEM;
+    }
+
     bool id = state->stateActiveID;
     IF_RF24ETHERNET_DEBUG_CLIENT(Serial.print("Server: Copy data to "); Serial.println(state->stateActiveID););
 
@@ -383,9 +389,12 @@ err_t RF24Client::serverTimeouts(void* arg, struct tcp_pcb* tpcb)
             //if (tpcb->state == ESTABLISHED || tpcb->state == SYN_SENT || tpcb->state == SYN_RCVD) {
             IF_RF24ETHERNET_DEBUG_CLIENT(Serial.println("Server: Closed Server PCB TIMEOUT "););
 
+            // Detach first: its late callbacks must not touch a slot a newer connection may use,
+            // and tcp_close() frees the pcb at once if unread data is left
+            tcp_arg(tpcb, nullptr);
             state->result = tcp_close(tpcb);
             state->closeTimer = millis();
-            dataSize[activeState] = 0;
+            dataSize[state->stateActiveID] = 0;
             state->connected = false;
             if (state->result != ERR_OK) {
                 if (myPcb == tpcb) {
@@ -397,7 +406,9 @@ err_t RF24Client::serverTimeouts(void* arg, struct tcp_pcb* tpcb)
                 tpcb = nullptr;
                 return ERR_ABRT;
             }
-            myPcb = nullptr;
+            if (myPcb == tpcb) {
+                myPcb = nullptr;
+            }
             return state->result;
 
             // }
@@ -599,6 +610,11 @@ RF24Client::RF24Client(uip_userdata_t* conn_data) : data(conn_data)
 /** \cond */
 RF24Client::RF24Client(uint32_t data) : data(0)
 {
+    #if USE_LWIP == 1
+    if (gState[activeState] != nullptr) {
+        connectionId = gState[activeState]->identifier;
+    }
+    #endif
 }
 /** \endcond */
 #endif
@@ -609,7 +625,7 @@ uint8_t RF24Client::connected()
 #if USE_LWIP < 1
     return (data && (data->packets_in != 0 || (data->state & UIP_CLIENT_CONNECTED))) ? 1 : 0;
 #elif USE_LWIP == 1
-    if (gState[activeState] != nullptr) {
+    if (ownsConnection()) {
         return gState[activeState]->connected || dataSize[activeState] > 0;
     }
     return 0;
@@ -784,6 +800,8 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
     memset(incomingData[activeState], 0, INCOMING_DATA_SIZE);
     gState[activeState]->connected = false;
     gState[activeState]->result = 0;
+    gState[activeState]->identifier = ++simpleCounter;
+    connectionId = simpleCounter;
     tcp_arg(myPcb, gState[activeState]);
     tcp_err(myPcb, error_callback);
     tcp_recv(myPcb, recv_callback);
@@ -1025,7 +1043,9 @@ void RF24Client::stop()
     RF24Ethernet.update();
 #elif USE_LWIP == 1
 
-    _stop();
+    if (ownsConnection()) {
+        _stop();
+    }
 
 #elif USE_LWIP == 2
     if (_socket >= 0) {
@@ -1042,8 +1062,10 @@ void RF24Client::stop()
 void RF24Client::_stop()
 {
 
+    tcp_pcb* const stopping = myPcb; // Ethernet.update() below can close it or make another one active
+
     const uint32_t drainStart = millis();
-    while (myPcb != nullptr && gState[activeState]->connected && (myPcb->unsent != nullptr || myPcb->unacked != nullptr)) {
+    while (myPcb != nullptr && myPcb == stopping && gState[activeState]->connected && (myPcb->unsent != nullptr || myPcb->unacked != nullptr)) {
         if (millis() - drainStart > 5000) {
             break;
         }
@@ -1059,6 +1081,10 @@ void RF24Client::_stop()
         }
     #endif
         Ethernet.update();
+    }
+
+    if (myPcb != stopping) {
+        return;
     }
 
     tcp_pcb* pcb = myPcb;
@@ -1116,7 +1142,7 @@ RF24Client::operator bool()
 #if USE_LWIP < 1
     return data && (!(data->state & UIP_CLIENT_REMOTECLOSED) || data->packets_in != 0);
 #elif USE_LWIP == 1
-    return dataSize[activeState] > 0 ? true : false;
+    return ownsConnection() && dataSize[activeState] > 0;
 #elif USE_LWIP == 2
 
     return available();
@@ -1127,6 +1153,11 @@ RF24Client::operator bool()
 
 size_t RF24Client::write(uint8_t c)
 {
+#if USE_LWIP == 1
+    if (!ownsConnection()) {
+        return 0;
+    }
+#endif
     return _write(data, &c, 1);
 }
 
@@ -1134,6 +1165,11 @@ size_t RF24Client::write(uint8_t c)
 
 size_t RF24Client::write(const uint8_t* buf, size_t size)
 {
+#if USE_LWIP == 1
+    if (!ownsConnection()) {
+        return 0;
+    }
+#endif
     return _write(data, buf, size);
 }
 
@@ -1207,6 +1243,8 @@ test2:
 #elif USE_LWIP == 1
 
     bool initialActiveState = activeState;
+    // blocking_write() and Ethernet.update() can close this connection and make another one active
+    tcp_pcb* const writing = myPcb;
     size_t chunk = (MAX_PAYLOAD_SIZE - 14) < TCP_SND_BUF ? (MAX_PAYLOAD_SIZE - 14) : TCP_SND_BUF; // Max chunk size is equal to RF24Network MAX_PAYLOAD_SIZE capped by TCP_SND_BUF size
     size_t position = 0;
 
@@ -1215,7 +1253,7 @@ test2:
         if (millis() - timeout > 3000) {
             break;
         }
-        if (myPcb == nullptr)
+        if (writing == nullptr || myPcb != writing)
             return 0;
 
         err_t write_err = blocking_write(myPcb, gState[initialActiveState], reinterpret_cast<const char*>(&buf[position]), chunk);
@@ -1223,7 +1261,9 @@ test2:
         if (write_err != ERR_OK) {
             gState[initialActiveState]->result = write_err;
             gState[initialActiveState]->connected = false;
-            _stop();
+            if (myPcb == writing) {
+                _stop();
+            }
             return 0;
         }
         position += chunk;
@@ -1232,7 +1272,7 @@ test2:
         Ethernet.update();
     }
 
-    if (myPcb == nullptr)
+    if (writing == nullptr || myPcb != writing)
         return 0;
 
     err_t write_err = blocking_write(myPcb, gState[initialActiveState], reinterpret_cast<const char*>(&buf[position]), size);
@@ -1240,7 +1280,9 @@ test2:
     if (write_err != ERR_OK) {
         gState[initialActiveState]->result = write_err;
         gState[initialActiveState]->connected = false;
-        _stop();
+        if (myPcb == writing) {
+            _stop();
+        }
         return 0;
     }
 
@@ -1538,6 +1580,10 @@ int RF24Client::available()
     {
         return _available(data);
     }
+#elif USE_LWIP == 1
+    if (ownsConnection()) {
+        return _available(data);
+    }
 #else
     return _available(data);
 #endif
@@ -1757,7 +1803,9 @@ void RF24Client::flush()
     #endif
     }
 #elif USE_LWIP == 1
-    dataSize[activeState] = 0;
+    if (ownsConnection()) {
+        dataSize[activeState] = 0;
+    }
 #elif USE_LWIP == 2
     while (available()) {
         read();

@@ -259,6 +259,10 @@ private:
     RF24Client(uint32_t data);
     RF24Client(uint8_t data);
     uint8_t* data;
+    // The ConnectState::identifier of this client's connection. If the active connection is a
+    // different one (it closed and a waiting one took over), this client must not touch it.
+    uint32_t connectionId = 0;
+    bool ownsConnection() const { return gState[activeState] != nullptr && gState[activeState]->identifier == connectionId; }
     static size_t _write(uint8_t* data, const uint8_t* buf, size_t size);
     static int _available(uint8_t* data);
 
