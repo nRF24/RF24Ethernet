@@ -202,6 +202,8 @@ protected:
      */
     struct ConnectState
     {
+        ConnectState* nextWaiting = nullptr;
+        bool waiting = false;
 
         volatile bool backlogWasAccepted = false;
         volatile bool clientPollingSetup = 0;
@@ -217,8 +219,6 @@ protected:
         volatile uint32_t identifier = 0;
 
         volatile bool connected = false;
-        bool waiting = false;
-        ConnectState* nextWaiting = nullptr;
 
     } __attribute__((packed));
 

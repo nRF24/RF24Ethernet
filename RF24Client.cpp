@@ -492,6 +492,11 @@ err_t RF24Client::closed_port(void* arg, struct tcp_pcb* tpcb)
         return ERR_OK;
     }
 
+    if (tpcb->refused_data != nullptr) {
+        tcp_set_flags(tpcb, TF_ACK_NOW);
+        tcp_output(tpcb);
+    }
+
     if (millis() - state->connectTimestamp > state->sConnectionTimeout * 2) {
 
         IF_RF24ETHERNET_DEBUG_CLIENT(Serial.print("Server: Close off delayed PCB function 1, ID: "); Serial.println(state->identifier););
