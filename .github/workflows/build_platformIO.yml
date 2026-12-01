@@ -83,6 +83,7 @@ jobs:
       lib-deps: >-
         -l 256dpi/MQTT
         -l digitaldragon/SSLClient
+        -p platformio/espressif32@~8.0.0
     strategy:
       fail-fast: false
       matrix:
