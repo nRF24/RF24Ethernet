@@ -396,7 +396,6 @@ err_t RF24Client::serverTimeouts(void* arg, struct tcp_pcb* tpcb)
             tcp_poll(tpcb, nullptr, 0);
             tcp_err(tpcb, nullptr);
             tcp_recv(tpcb, nullptr);
-            
             state->result = tcp_close(tpcb);
             state->closeTimer = millis();
             dataSize[state->stateActiveID] = 0;
