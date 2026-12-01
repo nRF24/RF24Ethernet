@@ -391,11 +391,15 @@ err_t RF24Client::serverTimeouts(void* arg, struct tcp_pcb* tpcb)
 
             // Detach first: its late callbacks must not touch a slot a newer connection may use,
             // and tcp_close() frees the pcb at once if unread data is left
+            state->connected = false;
             tcp_arg(tpcb, nullptr);
+            tcp_poll(tpcb, nullptr, 0);
+            tcp_err(tpcb, nullptr);
+            tcp_recv(tpcb, nullptr);
+            
             state->result = tcp_close(tpcb);
             state->closeTimer = millis();
             dataSize[state->stateActiveID] = 0;
-            state->connected = false;
             if (state->result != ERR_OK) {
                 if (myPcb == tpcb) {
                     tcp_arg(myPcb, nullptr);
@@ -464,9 +468,13 @@ err_t RF24Client::closed_port(void* arg, struct tcp_pcb* tpcb)
                         state->backlogWasAccepted = true;
                         accepts--;
                     }
-
-                    state->result = tcp_close(tpcb);
                     state->connected = false;
+                    tcp_arg(tpcb, nullptr);
+                    tcp_poll(tpcb, nullptr, 0);
+                    tcp_err(tpcb, nullptr);
+                    tcp_recv(tpcb, nullptr);
+                    state->result = tcp_close(tpcb);
+
                     if (state->result == ERR_OK) {
                         state->closeTimer = millis();
                     }
