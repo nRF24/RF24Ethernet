@@ -202,6 +202,8 @@ protected:
      */
     struct ConnectState
     {
+        ConnectState* nextWaiting = nullptr;
+        bool waiting = false;
 
         volatile bool backlogWasAccepted = false;
         volatile bool clientPollingSetup = 0;
@@ -259,6 +261,9 @@ private:
     RF24Client(uint32_t data);
     RF24Client(uint8_t data);
     uint8_t* data;
+
+    uint32_t connectionId = 0;
+    bool ownsConnection() const;
     static size_t _write(uint8_t* data, const uint8_t* buf, size_t size);
     static int _available(uint8_t* data);
 
@@ -281,6 +286,8 @@ private:
     static char* incomingData[2];
     static uint32_t simpleCounter;
     static int32_t accepts;
+    static ConnectState* waitingHead;
+    static void removeWaiting(ConnectState* state);
 
 #elif USE_LWIP == 2
     RF24Client(uint32_t data);
