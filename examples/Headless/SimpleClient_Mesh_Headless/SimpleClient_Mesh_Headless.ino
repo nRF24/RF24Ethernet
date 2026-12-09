@@ -80,7 +80,7 @@ void loop() {
   // enable address renewal
   if (millis() - mesh_timer > 12000) {  //Every 12 seconds, test mesh connectivity
     mesh_timer = millis();
-    if(!mesh.ensureConnection()) {
+    if (!mesh.ensureConnection()) {
       Serial.println("Renew failed");
     }
   }
