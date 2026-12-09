@@ -80,12 +80,8 @@ void loop() {
   // enable address renewal
   if (millis() - mesh_timer > 12000) {  //Every 12 seconds, test mesh connectivity
     mesh_timer = millis();
-    if (!mesh.checkConnection()) {
-      Serial.println("Renew");
-      //refresh the network address
-      if (mesh.renewAddress() == MESH_DEFAULT_ADDRESS) {
-        mesh.begin(65);
-      }
+    if (!mesh.ensureConnection()) {
+      Serial.println("Renew failed");
     }
   }
 

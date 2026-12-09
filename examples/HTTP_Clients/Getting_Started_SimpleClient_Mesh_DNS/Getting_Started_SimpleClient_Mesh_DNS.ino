@@ -71,12 +71,7 @@ void loop() {
   // enable address renewal
   if (millis() - mesh_timer > 12000) {  //Every 12 seconds, test mesh connectivity
     mesh_timer = millis();
-    if (!mesh.checkConnection()) {
-      //refresh the network address
-      if (mesh.renewAddress() == MESH_DEFAULT_ADDRESS) {
-        mesh.begin();
-      }
-    }
+    mesh.ensureConnection();
   }
 
   size_t size;
