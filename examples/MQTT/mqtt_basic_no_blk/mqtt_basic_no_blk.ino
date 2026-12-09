@@ -98,11 +98,7 @@ void loop() {
   Ethernet.update();
 
   if (!client.connected()) {
-    if (!mesh.checkConnection()) {
-      if (mesh.renewAddress() == MESH_DEFAULT_ADDRESS) {
-        mesh.begin();
-      }
-    }
+    mesh.ensureConnection();
     connect();
     Serial.println();
   }
