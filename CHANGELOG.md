@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 <!-- markdownlint-disable MD024 -->
 
+## [2.2.7] - 2026-12-09
+
+### <!-- 1 --> 🚀 Added
+
+- Add platformio/espressif32 dependency version by \@TMRh20 in [`7c4e511`](https://github.com/nRF24/RF24Ethernet/commit/7c4e51171b97b7d8bb20852b3857e281b87f4622)
+
+### <!-- 9 --> 🗨️ Changed
+
+- Testing fix: Wrong data sent to clients by \@TMRh20 in [#111](https://github.com/nRF24/RF24Ethernet/pull/111)
+- Modify example structure by \@TMRh20 in [#109](https://github.com/nRF24/RF24Ethernet/pull/109)
+
+[2.2.7]: https://github.com/nRF24/RF24Ethernet/compare/v2.2.6...v2.2.7
+
+Full commit diff: [`v2.2.6...v2.2.7`][2.2.7]
+
 ## [2.2.6] - 2026-11-15
 
 ### <!-- 4 --> 🛠️ Fixed
@@ -18,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - UiP path by \@TMRh20 in [#105](https://github.com/nRF24/RF24Ethernet/pull/105)
 - Update for "install as service" by \@TMRh20 in [#106](https://github.com/nRF24/RF24Ethernet/pull/106)
 - Merge commit from fork by \@TMRh20 in [`f923c44`](https://github.com/nRF24/RF24Ethernet/commit/f923c4409b1ac3d61ff2b530a53221a412952e35)
+- Bump version to v2.2.6 by \@TMRh20 in [`11a2b56`](https://github.com/nRF24/RF24Ethernet/commit/11a2b562676b2c1e57070eec21e181cf0a02ac15)
 
 [2.2.6]: https://github.com/nRF24/RF24Ethernet/compare/v2.2.5...v2.2.6
 
