@@ -216,15 +216,16 @@ void RF24EthernetClass::sendQueuedFrame()
     const uint32_t slot = TXQueue.nRead % MAX_TX_QUEUE;
     const bool isUDP = TXQueue.data[slot][9] == IP_PROTO_UDP;
     const bool result = sendFrameToRadio(reinterpret_cast<const char*>(TXQueue.data[slot]), TXQueue.len[slot]);
-    
+
     // If the resulting payload is to be dropped, or if it is successful, erase it from the queue
     // Also, if it has been retried 3 times, drop it & reset the counter
     // UDP frames don't get retried due to potential for duplicates
-    if( result || isUDP || queuedFrameCounter > 1){
+    if (result || isUDP || queuedFrameCounter > 1) {
         ETHERNET_TX_BARRIER();
         TXQueue.nRead = TXQueue.nRead + 1;
         queuedFrameCounter = 0;
-    }else{
+    }
+    else {
         queuedFrameCounter++;
     }
 }
