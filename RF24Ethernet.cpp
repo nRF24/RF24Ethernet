@@ -50,6 +50,7 @@ netif RF24EthernetClass::myNetif;
 bool RF24EthernetClass::useCoreLocking;
 uint8_t RF24EthernetClass::networkBuffer[MAX_PAYLOAD_SIZE];
 IPAddress RF24EthernetClass::_dnsServerAddress;
+uint8_t RF24EthernetClass::queuedFrameCounter;
 
 /*************************************************************/
 
@@ -116,7 +117,7 @@ bool RF24EthernetClass::isUnicast(const uint8_t frame)
 
 /*************************************************************/
 
-static void sendFrameToRadio(const char* buf, uint16_t total_len)
+bool sendFrameToRadio(const char* buf, uint16_t total_len)
 {
     if (Ethernet.isUnicast(buf[0]))
     {
@@ -148,7 +149,7 @@ static void sendFrameToRadio(const char* buf, uint16_t total_len)
         if (local_ip[0] == buf[16] && local_ip[1] == buf[17]) { // If within the nRF24 radio network, do a lookup, else send to self (00)
             nodeAddress = Ethernet.mesh.getAddress((char)buf[19]);
             if (nodeAddress < 0) {
-                return;
+                return true;
             }
         }
     }
@@ -158,8 +159,9 @@ static void sendFrameToRadio(const char* buf, uint16_t total_len)
     RF24NetworkHeader headerOut(nodeAddress, EXTERNAL_DATA_TYPE);
 
     if (total_len && total_len <= MAX_PAYLOAD_SIZE) {
-        RF24Ethernet.network.write(headerOut, buf, total_len);
+        return RF24Ethernet.network.write(headerOut, buf, total_len);
     }
+    return true;
 }
 
 /*************************************************************/
@@ -212,9 +214,20 @@ void RF24EthernetClass::sendQueuedFrame()
     ETHERNET_TX_BARRIER(); // See the complete frame that nWrite published
 
     const uint32_t slot = TXQueue.nRead % MAX_TX_QUEUE;
-    sendFrameToRadio(reinterpret_cast<const char*>(TXQueue.data[slot]), TXQueue.len[slot]);
-    ETHERNET_TX_BARRIER();
-    TXQueue.nRead = TXQueue.nRead + 1;
+    const bool isUDP = TXQueue.data[slot][9] == IP_PROTO_UDP;
+    const bool result = sendFrameToRadio(reinterpret_cast<const char*>(TXQueue.data[slot]), TXQueue.len[slot]);
+
+    // If the resulting payload is to be dropped, or if it is successful, erase it from the queue
+    // Also, if it has been retried 3 times, drop it & reset the counter
+    // UDP frames don't get retried due to potential for duplicates
+    if (result || isUDP || queuedFrameCounter > 1) {
+        ETHERNET_TX_BARRIER();
+        TXQueue.nRead = TXQueue.nRead + 1;
+        queuedFrameCounter = 0;
+    }
+    else {
+        queuedFrameCounter++;
+    }
 }
 
 /*************************************************************/
