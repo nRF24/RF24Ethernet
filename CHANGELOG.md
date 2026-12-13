@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Testing fix: Wrong data sent to clients by \@TMRh20 in [#111](https://github.com/nRF24/RF24Ethernet/pull/111)
 - Modify example structure by \@TMRh20 in [#109](https://github.com/nRF24/RF24Ethernet/pull/109)
+- Bump version to v2.2.7 by \@TMRh20 in [`cd009b9`](https://github.com/nRF24/RF24Ethernet/commit/cd009b995f4110cc6cda1f44b0431eaf33581dae)
 
 [2.2.7]: https://github.com/nRF24/RF24Ethernet/compare/v2.2.6...v2.2.7
 
