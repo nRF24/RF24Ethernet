@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 <!-- markdownlint-disable MD024 -->
 
+## [2.3.1] - 2026-12-14
+
+### <!-- 9 --> 🗨️ Changed
+
+- Update library versions and platform in sketch.yaml by \@TMRh20 in [`02a73e1`](https://github.com/nRF24/RF24Ethernet/commit/02a73e13ff8c7505b7cc30e04e1af71b3e9beb26)
+
+[2.3.1]: https://github.com/nRF24/RF24Ethernet/compare/v2.3.0...v2.3.1
+
+Full commit diff: [`v2.3.0...v2.3.1`][2.3.1]
+
+## [2.3.0] - 2026-12-13
+
+### <!-- 9 --> 🗨️ Changed
+
+- Bump version to v2.3.0 by \@TMRh20 in [`d7b8ee1`](https://github.com/nRF24/RF24Ethernet/commit/d7b8ee17d794f58153504b14b74cf9f1e925c81c)
+
+[2.3.0]: https://github.com/nRF24/RF24Ethernet/compare/v2.2.7...v2.3.0
+
+Full commit diff: [`v2.2.7...v2.3.0`][2.3.0]
+
 ## [2.2.7] - 2026-12-09
 
 ### <!-- 1 --> 🚀 Added
