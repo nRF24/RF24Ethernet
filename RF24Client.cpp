@@ -38,6 +38,7 @@ struct net_if* rf24_netif_get_iface(void);
 
 RF24Client* RF24Client::g_rf24client_instance = nullptr;
 int RF24Client::_socket;
+uint32_t RF24Client::clientConnectionTimeout;
 uint32_t RF24Client::serverConnectionTimeout;
 uint8_t RF24Client::peekBuffer[64];
 
@@ -46,6 +47,11 @@ uint8_t RF24Client::peekBuffer[64];
 
     #define UIP_TCP_PHYH_LEN UIP_LLH_LEN + UIP_IPTCPH_LEN
 uip_userdata_t RF24Client::all_data[UIP_CONNS];
+    #if UIP_CONNECTION_TIMEOUT > 0
+uint32_t RF24Client::clientConnectionTimeout = UIP_CONNECTION_TIMEOUT;
+    #else
+uint32_t RF24Client::clientConnectionTimeout = 0;
+    #endif
 
 #elif USE_LWIP == 1
 // #define LWIP_ERR_T uint32_t
@@ -124,6 +130,11 @@ err_t RF24Client::blocking_write(struct tcp_pcb* fpcb, ConnectState* fstate, con
 
     const uint32_t timeoutStart = millis();
 
+    // Nothing is waiting for an ACK, so give this data the full timeout period to be acknowledged
+    if (fpcb->unsent == nullptr && fpcb->unacked == nullptr) {
+        fstate->clientTimer = millis();
+    }
+
     if (len > tcp_sndbuf(fpcb)) {
     #if defined RF24ETHERNET_CORE_REQUIRES_LOCKING
         if (Ethernet.useCoreLocking) {
@@ -199,6 +210,9 @@ err_t RF24Client::blocking_write(struct tcp_pcb* fpcb, ConnectState* fstate, con
         }
     #endif
     }
+
+    // Send now, instead of when lwIP next polls the connection (up to 500ms)
+    tcp_output(fpcb);
 
     #if defined RF24ETHERNET_CORE_REQUIRES_LOCKING
     if (Ethernet.useCoreLocking) {
@@ -379,27 +393,29 @@ err_t RF24Client::recv_callback(void* arg, struct tcp_pcb* tpcb, struct pbuf* p,
 
 /***************************************************************************************************/
 
-//void RF24Client::setConnectionTimeout(uint32_t timeout)
-//{
-
-//    clientConnectionTimeout = timeout;
-//}
-
-/***************************************************************************************************/
-
 err_t RF24Client::clientTimeouts(void* arg, struct tcp_pcb* tpcb)
 {
 
     ConnectState* state = (ConnectState*)arg;
 
-    if (state != nullptr) {
-        if (millis() - state->clientTimer > state->cConnectionTimeout) {
-            if (tpcb->state == ESTABLISHED || tpcb->state == SYN_SENT || tpcb->state == SYN_RCVD) {
-                IF_RF24ETHERNET_DEBUG_CLIENT(Serial.println("Client: Closed Client PCB TIMEOUT"););
-                err_t err = tcp_close(tpcb);
-                state->result = err;
-                state->connected = false;
-            }
+    if (state == nullptr || tpcb == nullptr || clientConnectionTimeout == 0) {
+        return ERR_OK;
+    }
+
+    if (millis() - state->clientTimer > clientConnectionTimeout) {
+        IF_RF24ETHERNET_DEBUG_CLIENT(Serial.println("Client: Closed Client PCB TIMEOUT"););
+
+        // Data that was already received is left in the buffer for the user to read
+        state->connected = false;
+        if (myPcb == tpcb) {
+            myPcb = nullptr;
+        }
+        tcp_arg(tpcb, nullptr);
+        tcp_poll(tpcb, nullptr, 0);
+        state->result = tcp_close(tpcb);
+        if (state->result != ERR_OK) {
+            tcp_abort(tpcb);
+            return ERR_ABRT;
         }
     }
     return ERR_OK;
@@ -613,21 +629,11 @@ err_t RF24Client::on_connected(void* arg, struct tcp_pcb* tpcb, err_t err)
     ConnectState* state = (ConnectState*)arg;
 
     if (state != nullptr) {
-        /*if (state->cConnectionTimeout > 0) {
-    #if defined RF24ETHERNET_CORE_REQUIRES_LOCKING
-            if(Ethernet.useCoreLocking){if(Ethernet.useCoreLocking){ ETHERNET_APPLY_LOCK(); } }
-    #endif
-            tcp_poll(tpcb, clientTimeouts, 30);
-    #if defined RF24ETHERNET_CORE_REQUIRES_LOCKING
-            if(Ethernet.useCoreLocking){ ETHERNET_REMOVE_LOCK(); }
-    #endif
-        }*/
-
-        state->cConnectionTimeout = clientConnectionTimeout;
         state->clientTimer = millis();
         state->result = err;
         if (err == ERR_OK) {
             state->connected = true;
+            tcp_poll(tpcb, clientTimeouts, 1); // Every 500ms. lwIP also sends queued data at this interval, so a longer one delays writes
         }
         else {
             state->connected = false;
@@ -792,6 +798,13 @@ uint8_t RF24Client::connected()
 
 /*************************************************************/
 
+void RF24Client::setConnectionTimeout(uint32_t timeout)
+{
+    clientConnectionTimeout = timeout;
+}
+
+/*************************************************************/
+
 int RF24Client::connect(IPAddress ip, uint16_t port)
 {
 
@@ -809,6 +822,7 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
     if (conn)
     {
         #if UIP_CONNECTION_TIMEOUT > 0
+        const uint32_t connectTimeout = clientConnectionTimeout > 0 ? clientConnectionTimeout : UIP_CONNECTION_TIMEOUT;
         uint32_t timeout = millis();
         #endif
 
@@ -819,12 +833,17 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
             if ((conn->tcpstateflags & UIP_TS_MASK) == UIP_ESTABLISHED)
             {
                 data = (uip_userdata_t*)conn->appstate;
+        #if UIP_CONNECTION_TIMEOUT > 0
+                if (data) {
+                    data->connectTimeout = clientConnectionTimeout;
+                }
+        #endif
                 IF_RF24ETHERNET_DEBUG_CLIENT(Serial.print(millis()); Serial.print(F(" connected, state: ")); Serial.print(data->state); Serial.print(F(", first packet in: ")); Serial.println(data->packets_in););
                 return 1;
             }
 
         #if UIP_CONNECTION_TIMEOUT > 0
-            if ((millis() - timeout) > UIP_CONNECTION_TIMEOUT)
+            if ((millis() - timeout) > connectTimeout)
             {
                 conn->tcpstateflags = UIP_CLOSED;
                 break;
@@ -840,7 +859,7 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
 
     if (myPcb != nullptr) {
         _stop();
-        return ERR_CLSD;
+        return 0;
     }
 
     #if defined RF24ETHERNET_CORE_REQUIRES_LOCKING
@@ -873,7 +892,6 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
     tcp_err(myPcb, error_callback);
     tcp_recv(myPcb, recv_callback);
     tcp_sent(myPcb, sent_callback);
-    //tcp_poll(myPcb, clientTimeouts, 30);
 
     err_t err = ERR_OK;
 
@@ -890,7 +908,7 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
     #endif
 
         stop();
-        return ERR_CLSD;
+        return 0;
     }
 
     #if defined RF24ETHERNET_CORE_REQUIRES_LOCKING
@@ -899,34 +917,36 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
     }
     #endif
 
+    ConnectState* state = gState[activeState];
+    const uint32_t connectTimeout = clientConnectionTimeout > 0 ? clientConnectionTimeout : 5000;
     const uint32_t timeoutStart = millis();
-    // Simulate blocking by looping until the callback sets 'connected'
-    while (!gState[activeState]->connected && millis() - timeoutStart < 5000) {
+    // Simulate blocking by looping until the callback sets 'connected', or an error such as a refused connection
+    while (!state->connected && state->result == ERR_OK && millis() - timeoutStart < connectTimeout) {
         Ethernet.update();
     }
 
-    if (clientConnectionTimeout > 0) {
-        gState[activeState]->clientPollingSetup = 1;
+    if (!state->connected) {
+        stop(); // Otherwise lwIP keeps trying to connect in the background
+        return 0;
     }
 
-    return gState[activeState]->connected;
+    return 1;
 
 #elif USE_LWIP == 2
 
     if (port == 0)
-        return -EINVAL;
+        return 0;
 
     int sock = zsock_socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (sock < 0) {
-        return -errno;
+        return 0;
     }
 
     // --- CRITICAL FIX 1: Set the socket to non-blocking BEFORE connecting ---
     int flags = zsock_fcntl(sock, F_GETFL, 0);
     if (flags < 0) {
-        int e = errno;
         zsock_close(sock);
-        return -e;
+        return 0;
     }
     zsock_fcntl(sock, F_SETFL, flags | O_NONBLOCK);
 
@@ -938,7 +958,7 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
     snprintf(ipstr, sizeof(ipstr), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
     if (net_addr_pton(AF_INET, ipstr, &addr.sin_addr) < 0) {
         zsock_close(sock);
-        return -EINVAL;
+        return 0;
     }
 
     int rc = zsock_connect(sock, (const struct sockaddr*)&addr, sizeof(addr));
@@ -951,16 +971,16 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
         return 1;
     }
     if (errno != EINPROGRESS) {
-        int e = errno;
         zsock_close(sock);
-        return -e;
+        return 0;
     }
 
     // --- CRITICAL FIX 2: Use Zephyr's native uptime timer instead of Arduino's millis() ---
     int64_t start_time = k_uptime_get();
 
-    // Loop for up to 5000 milliseconds (5 seconds)
-    while (k_uptime_get() - start_time < 5000) {
+    // Loop until the connection timeout, 5000 milliseconds (5 seconds) by default
+    const int64_t connectTimeout = clientConnectionTimeout > 0 ? clientConnectionTimeout : 5000;
+    while (k_uptime_get() - start_time < connectTimeout) {
         // 1) Service RF24 every iteration
         RF24Ethernet.update();
 
@@ -973,18 +993,16 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
 
         rc = zsock_poll(&pfd, 1, 0); // zero timeout
         if (rc < 0) {
-            int e = errno;
             zsock_close(sock);
-            return -e;
+            return 0;
         }
 
         if (rc > 0 && (pfd.revents & (ZSOCK_POLLOUT | ZSOCK_POLLERR | ZSOCK_POLLHUP))) {
             int soerr = 0;
             socklen_t slen = sizeof(soerr);
             if (zsock_getsockopt(sock, SOL_SOCKET, SO_ERROR, &soerr, &slen) < 0) {
-                int e = errno;
                 zsock_close(sock);
-                return -e;
+                return 0;
             }
 
             if (soerr == 0) {
@@ -999,7 +1017,7 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
 
             zsock_fcntl(sock, F_SETFL, flags & ~O_NONBLOCK);
             zsock_close(sock);
-            return -soerr;
+            return 0;
         }
 
         // --- CRITICAL FIX 3: Use Zephyr's native kernel sleep to yield CPU time ---
@@ -1010,8 +1028,6 @@ int RF24Client::connect(IPAddress ip, uint16_t port)
     // Timed out cleanup
     zsock_fcntl(sock, F_SETFL, flags & ~O_NONBLOCK);
     zsock_close(sock);
-    return -ETIMEDOUT;
-
     return 0;
 
 #endif

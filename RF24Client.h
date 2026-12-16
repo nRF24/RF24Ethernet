@@ -106,7 +106,10 @@ public:
     /** Basic constructor */
     RF24Client();
 
-    /** Establish a connection to a specified IP address and port */
+    /**
+     * Establish a connection to a specified IP address and port
+     * @return Returns 1 if connected, 0 on any failure
+     */
     int connect(IPAddress ip, uint16_t port);
 
     /**
@@ -116,6 +119,7 @@ public:
      * @note Tip: DNS lookups generally require a buffer size of 250-300 bytes or greater.
      * Lookups will generally return responses with a single A record if using hostnames like
      * "www.google.com" instead of "google.com" which works well with the default buffer size
+     * @return Returns 1 if connected, 0 on any failure
      */
     int connect(const char* host, uint16_t port);
 
@@ -143,10 +147,31 @@ public:
      * Indicates whether the client is connected or not
      * When using slower devices < 50MHz (uIP stack) there is a default connection timeout of 45 seconds. If data is not received or sent successfully
      * within that timeframe the client will be disconnected.
-     * With faster devices > 50Mhz (lwIP stack), there is NO default connection timeout. Use the clientConnectionTimeout functions to set the timeout on
-     * connect or disconnect, and utilize application side timeouts to disconnect as necessary after a connection has been established.
+     * With faster devices > 50Mhz (lwIP stack), there is NO default timeout once connected. Use setConnectionTimeout() to set one, or utilize
+     * application side timeouts to disconnect as necessary after a connection has been established.
      */
     uint8_t connected();
+
+    /**
+     * Set the timeout in mS for outgoing connections. Applies to all clients, so call it before connect().
+     *
+     * - connect() gives up if the connection is not established within this time
+     * - Once connected, the connection is closed if no data is received or acknowledged for this long. Data that was already
+     * received can still be read.
+     *
+     * Set to 0 for the defaults: connect() waits 5 seconds and established connections do not time out. With the uIP stack, 0 makes
+     * connect() wait UIP_CONNECTION_TIMEOUT, and established connections do not time out.
+     *
+     * @note With lwIP the timeout is checked every 500mS, so connections can stay open slightly longer than requested.
+     * @note With the uIP stack, the default is UIP_CONNECTION_TIMEOUT (45 seconds), and this has no effect if that is set to 0 in uip-conf.h
+     * @note On Zephyr based boards (Arduino Uno Q etc.) this only affects connect()
+     * @note Time spent on DNS lookups is not included. Use RF24Server::setTimeout() for incoming connections.
+     * @code
+     * client.setConnectionTimeout(10000);
+     * if (client.connect(server, 80)) {
+     * @endcode
+     */
+    static void setConnectionTimeout(uint32_t timeout);
 
     /**
      * Write a single byte of data to the stream
@@ -206,14 +231,12 @@ protected:
         bool waiting = false;
 
         volatile bool backlogWasAccepted = false;
-        volatile bool clientPollingSetup = 0;
         volatile bool stateActiveID = 0;
         volatile err_t result = 0;
 
         volatile uint32_t connectTimestamp = millis();
         volatile uint32_t sConnectionTimeout = serverConnectionTimeout;
         volatile uint32_t serverTimer = millis();
-        volatile uint32_t cConnectionTimeout = clientConnectionTimeout;
         volatile uint32_t clientTimer = millis();
         volatile uint32_t closeTimer = millis();
         volatile uint32_t identifier = 0;
@@ -234,15 +257,13 @@ protected:
     /** Used internally when there is an error */
     static void error_callback(void* arg, err_t err);
 
-    /** Used to set client timeouts. Whenever there is no data sent, received, or acked in
-     * the given timeout period (mS) the connection will be closed. Set to 0 to disable
-     **/
-    //static void setConnectionTimeout(uint32_t timeout);
     static bool activeState;
 
 #endif
 
 private:
+    static uint32_t clientConnectionTimeout;
+
 #if USE_LWIP < 1
 
     RF24Client(struct uip_conn* _conn);
@@ -278,7 +299,6 @@ private:
     static void dnsCallback(const char* name, const ip_addr_t* ipaddr, void* callback_arg);
     static void _stop();
 
-    static uint32_t clientConnectionTimeout;
     static uint32_t serverConnectionTimeout;
     static uint16_t dataSize[2];
     static struct tcp_pcb* myPcb; // = nullptr;//tcp_new();// = nullptr;//tcp_new();
