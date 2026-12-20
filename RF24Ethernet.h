@@ -282,6 +282,7 @@ public:
     };
     static EthTxQueue TXQueue;
     static void sendQueuedFrame();
+    static uint8_t queuedFrameCounter;
 
     static bool isUnicast(const uint8_t frame);
     /** Used internally to initialize incoming data queue */
