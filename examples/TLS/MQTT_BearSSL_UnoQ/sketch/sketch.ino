@@ -214,6 +214,7 @@ void setup() {
   client.setTimeout(30000);  // ms to wait for broker responses. The TLS handshake over RF24 is slow
   client.setKeepAlive(30);   // seconds
   client.onMessageAdvanced(messageReceived);
+  ethClient.setConnectionTimeout(45000);
 }
 
 uint32_t mesh_timer = 0;
