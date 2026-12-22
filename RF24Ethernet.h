@@ -79,12 +79,16 @@ extern "C" {
 
 #include "ethernet_comp.h"
 
-#if __has_include(<IPAddress.h>)
+#if (defined __GNUC__ && __GNUC__ < 5 && !defined __clang__) || !defined __has_include
     #include <IPAddress.h>
-#elif __has_include("IPAddress.h")
-    #include "IPAddress.h"
 #else
-    #include <Arduino.h>
+    #if __has_include(<IPAddress.h>)
+        #include <IPAddress.h>
+    #elif __has_include("IPAddress.h")
+        #include "IPAddress.h"
+    #else
+        #include <Arduino.h>
+    #endif
 #endif
 #include "RF24Client.h"
 #include "RF24Server.h"

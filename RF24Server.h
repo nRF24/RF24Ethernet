@@ -18,12 +18,16 @@
 #ifndef RF24SERVER_H
 #define RF24SERVER_H
 
-#if __has_include(<Server.h>)
+#if (defined __GNUC__ && __GNUC__ < 5 && !defined __clang__) || !defined __has_include
     #include <Server.h>
-#elif __has_include("Server.h")
-    #include "Server.h"
 #else
-    #include <Arduino.h>
+    #if __has_include(<Server.h>)
+        #include <Server.h>
+    #elif __has_include("Server.h")
+        #include "Server.h"
+    #else
+        #include <Arduino.h>
+    #endif
 #endif
 
 #include "RF24Client.h"

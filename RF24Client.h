@@ -20,14 +20,19 @@
 #ifndef RF24CLIENT_H
 #define RF24CLIENT_H
 
-#if __has_include(<Print.h>)
+#if (defined __GNUC__ && __GNUC__ < 5 && !defined __clang__) || !defined __has_include
     #include <Print.h>
     #include <Client.h>
-#elif __has_include("Print.h")
-    #include "Print.h"
-    #include "Client.h"
 #else
-    #include <Arduino.h>
+    #if __has_include(<Print.h>)
+        #include <Print.h>
+        #include <Client.h>
+    #elif __has_include("Print.h")
+        #include "Print.h"
+        #include "Client.h"
+    #else
+        #include <Arduino.h>
+    #endif
 #endif
 
 //#define UIP_SOCKET_DATALEN UIP_TCP_MSS
