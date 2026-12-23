@@ -32,8 +32,10 @@ EthernetClient client;
 void setup() {
 
   Serial.begin(115200);
+#if USE_LWIP == 1
   // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
   srand(analogRead(entropyPin));
+#endif
   // printf_begin();
 
   uint16_t myRF24NetworkAddress = 01;

@@ -64,8 +64,10 @@ void networkToSLIP();
 void setup() {
 
   Serial.begin(115200);
+#if USE_LWIP == 1
   // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
   srand(analogRead(entropyPin));
+#endif
 
   // Set this to the master node (nodeID 0)
   mesh.setNodeID(0);

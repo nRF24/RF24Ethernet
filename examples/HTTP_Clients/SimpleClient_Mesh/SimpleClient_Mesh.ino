@@ -40,8 +40,10 @@ EthernetClient client;
 void setup() {
 
   Serial.begin(115200);
+#if USE_LWIP == 1
   // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
   srand(analogRead(entropyPin));
+#endif
   Serial.print("Start Mesh:");
 
   // Set the IP address we'll be using. The last octet mast match the nodeID (9)
