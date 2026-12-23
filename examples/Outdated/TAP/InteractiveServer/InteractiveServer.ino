@@ -25,6 +25,8 @@
 #include "RF24Mesh.h"
 #include "EEPROM.h"
 /*** Configure the radio CE & CS pins ***/
+#define entropyPin A0
+
 RF24 radio(7, 8);
 RF24Network network(radio);
 RF24EthernetClass RF24Ethernet(radio, network);
@@ -39,6 +41,8 @@ EthernetServer server = EthernetServer(1000);
 void setup() {
 
   Serial.begin(115200);
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
   //printf_begin();
   Serial.println("start");
   pinMode(LED_PIN, OUTPUT);

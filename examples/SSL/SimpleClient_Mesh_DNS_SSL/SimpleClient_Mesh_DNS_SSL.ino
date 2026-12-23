@@ -34,6 +34,8 @@
 #include "bootloader_random.h"
 
 /*** Configure the radio CE & CS pins ***/
+#define entropyPin A0
+
 RF24 radio(17, 5);
 RF24Network network(radio);
 RF24Mesh mesh(radio, network);
@@ -165,6 +167,8 @@ void filterChar(char c) {
 void setup() {
 
   Serial.begin(115200);
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
   Serial.println(F("Start"));
 
   // TLS needs good random numbers. Without WiFi/Bluetooth running, the ESP32

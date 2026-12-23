@@ -63,6 +63,8 @@
 #include "printf.h"
 #include "secrets.h"
 
+#define entropyPin A0
+
 RF24 radio(17, 5);  // CE, CSN
 RF24Network network(radio);
 RF24Mesh mesh(radio, network);
@@ -160,6 +162,8 @@ void connect() {
 
 void setup() {
   Serial.begin(115200);
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
 
   printf_begin();
   connectWiFi();

@@ -10,6 +10,7 @@
  */
 
 #define OUTPUT_BUFFER_SIZE MAX_PAYLOAD_SIZE - 14
+#define entropyPin A0
 
 
 
@@ -56,6 +57,8 @@ static unsigned short generate_tcp_stats();
 void setup() {
 
   Serial.begin(115200);
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
   while (!Serial) {}
   //printf_begin();
   Serial.println("start");

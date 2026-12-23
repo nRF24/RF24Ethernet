@@ -22,6 +22,7 @@
 //*********************** USER CONFIG ***********************
 // Comment this out to use the nrf_to_nrf driver for nRF52 radios
 #define USE_NRF24
+#define entropyPin A0
 //**********************************************************
 
 #ifdef USE_NRF24
@@ -163,6 +164,8 @@ void credits_page(Request& req, Response& res) {
 void setup() {
 
   Serial.begin(115200);
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
   delay(3000);
   Serial.println("start");
   pinMode(LED_PIN, OUTPUT);

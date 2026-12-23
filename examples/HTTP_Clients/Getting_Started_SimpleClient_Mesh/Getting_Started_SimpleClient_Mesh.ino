@@ -80,6 +80,8 @@
 //#include <printf.h>
 
 /*** Configure the radio CE & CS pins ***/
+#define entropyPin A0
+
 RF24 radio(7, 8);
 RF24Network network(radio);
 RF24Mesh mesh(radio, network);
@@ -96,6 +98,8 @@ IPAddress host(ascii);
 void setup() {
 
   Serial.begin(115200);
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
   //printf_begin();
   Serial.println(F("Start"));
 

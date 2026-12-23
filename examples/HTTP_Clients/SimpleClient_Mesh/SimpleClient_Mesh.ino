@@ -28,6 +28,8 @@
 #include <RF24Ethernet.h>
 
 /*** Configure the radio CE & CS pins ***/
+#define entropyPin A0
+
 RF24 radio(7, 8);
 RF24Network network(radio);
 RF24Mesh mesh(radio, network);
@@ -38,6 +40,8 @@ EthernetClient client;
 void setup() {
 
   Serial.begin(115200);
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
   Serial.print("Start Mesh:");
 
   // Set the IP address we'll be using. The last octet mast match the nodeID (9)

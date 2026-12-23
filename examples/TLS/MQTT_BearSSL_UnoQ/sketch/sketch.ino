@@ -55,6 +55,7 @@
 #include "certificates.h"
 
 #define MQTT_TLS_PORT 8883
+#define entropyPin A0
 
 // Re-read the time from the MPU this often, to correct millis() drift
 #define TIME_RESYNC_MS 3600000UL
@@ -184,6 +185,8 @@ void connect() {
 void setup() {
   Bridge.begin();
   Monitor.begin();
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
 
   if (syncTimeFromMPU(60000)) {
     String dateTime;
