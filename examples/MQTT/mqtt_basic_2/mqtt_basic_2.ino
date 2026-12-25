@@ -37,7 +37,7 @@
 #include <RF24Ethernet.h>
 #include <MQTT.h>
 
-#define entropyPin A0
+#define entropyPin A0  // Most supported boards do not require this ie: ESP32, nRF52, etc. as they will use a hardware RNG.
 
 RF24 radio(7, 8);
 RF24Network network(radio);

@@ -63,7 +63,7 @@
 #include "printf.h"
 #include "secrets.h"
 
-#define entropyPin A0
+#define entropyPin A0  // Most supported boards do not require this ie: ESP32, nRF52, etc. as they will use a hardware RNG.
 
 RF24 radio(17, 5);  // CE, CSN
 RF24Network network(radio);

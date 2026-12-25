@@ -26,7 +26,7 @@ const char* password = "your-password";
 WiFiServer server2(80);
 
 /*** Configure the radio CE & CS pins ***/
-#define entropyPin A0
+#define entropyPin A0  // Most supported boards do not require this ie: ESP32, nRF52, etc. as they will use a hardware RNG.
 
 RF24 radio(2, 15);
 RF24Network network(radio);

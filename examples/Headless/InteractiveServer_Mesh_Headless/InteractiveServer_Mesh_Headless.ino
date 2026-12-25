@@ -10,7 +10,7 @@
  */
 
 #define OUTPUT_BUFFER_SIZE MAX_PAYLOAD_SIZE - 14
-#define entropyPin A0
+#define entropyPin A0  // Most supported boards do not require this ie: ESP32, nRF52, etc. as they will use a hardware RNG.
 
 
 

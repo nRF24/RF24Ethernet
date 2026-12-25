@@ -22,7 +22,7 @@
 //*********************** USER CONFIG ***********************
 // Comment this out to use the nrf_to_nrf driver for nRF52 radios
 #define USE_NRF24
-#define entropyPin A0
+#define entropyPin A0  // Most supported boards do not require this ie: ESP32, nRF52, etc. as they will use a hardware RNG.
 //**********************************************************
 
 #ifdef USE_NRF24
