@@ -40,6 +40,8 @@
 #include <RF24Network.h>
 #include <RF24Mesh.h>
 
+#define entropyPin A0  // Most supported boards do not require this ie: ESP32, nRF52, etc. as they will use a hardware RNG.
+
 RF24 radio(7, 8);
 RF24Network network(radio);
 RF24Mesh mesh(radio, network);
@@ -62,6 +64,10 @@ void networkToSLIP();
 void setup() {
 
   Serial.begin(115200);
+#if USE_LWIP == 1
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
+#endif
 
   // Set this to the master node (nodeID 0)
   mesh.setNodeID(0);

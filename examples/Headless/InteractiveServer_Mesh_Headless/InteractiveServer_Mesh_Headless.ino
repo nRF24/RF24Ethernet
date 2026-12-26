@@ -10,6 +10,7 @@
  */
 
 #define OUTPUT_BUFFER_SIZE MAX_PAYLOAD_SIZE - 14
+#define entropyPin A0  // Most supported boards do not require this ie: ESP32, nRF52, etc. as they will use a hardware RNG.
 
 
 
@@ -56,6 +57,10 @@ static unsigned short generate_tcp_stats();
 void setup() {
 
   Serial.begin(115200);
+#if USE_LWIP == 1
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
+#endif
   while (!Serial) {}
   //printf_begin();
   Serial.println("start");

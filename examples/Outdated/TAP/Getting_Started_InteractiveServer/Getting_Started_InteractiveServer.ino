@@ -22,6 +22,8 @@
 #include <RF24Ethernet.h>
 
 /*** Configure the radio CE & CS pins ***/
+#define entropyPin A0  // Most supported boards do not require this ie: ESP32, nRF52, etc. as they will use a hardware RNG.
+
 RF24 radio(7, 8);
 RF24Network network(radio);
 RF24EthernetClass RF24Ethernet(radio, network);
@@ -34,6 +36,10 @@ EthernetServer server = EthernetServer(1000);
 void setup() {
   // Set up the speed of our serial link.
   Serial.begin(115200);
+#if USE_LWIP == 1
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
+#endif
   //printf_begin();
   Serial.println(F("start"));
   pinMode(LED_PIN, OUTPUT);

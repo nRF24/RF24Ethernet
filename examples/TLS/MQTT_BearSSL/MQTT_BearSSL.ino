@@ -52,7 +52,7 @@
 #define MQTT_TLS_PORT 8883
 
 // Leave this analog pin unconnected. Its noise is used to seed the RNG.
-#define ENTROPY_PIN PA0
+#define entropyPin PA0
 
 // __TIME__ is the build machine's local time. Set its offset from UTC in hours
 // (e.g. -6 for CST) so getTime() returns UTC.
@@ -128,12 +128,12 @@ unsigned long getTime() {
 // which has only a 32-bit seed. tlsProfile() adds 32 bytes of our own on
 // every connection, made by hashing ADC noise and timing jitter.
 // The STM32F411 has no hardware RNG, so this is a best effort: its strength
-// depends on how noisy ENTROPY_PIN is.
+// depends on how noisy entropyPin is.
 static void gatherEntropy(uint8_t out[32]) {
   br_sha256_context ctx;
   br_sha256_init(&ctx);
   for (int i = 0; i < 1024; i++) {
-    uint32_t sample[4] = { (uint32_t)analogRead(ENTROPY_PIN), 0, 0, micros() };
+    uint32_t sample[4] = { (uint32_t)analogRead(entropyPin), 0, 0, micros() };
 #if defined(ATEMP)
     sample[1] = analogRead(ATEMP);
 #endif
@@ -187,6 +187,10 @@ void connect() {
 
 void setup() {
   Serial.begin(115200);
+#if USE_LWIP == 1
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
+#endif
 
   seedRandom();
   ArduinoBearSSL.onGetTime(getTime);

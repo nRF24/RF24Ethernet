@@ -55,6 +55,7 @@
 #include "certificates.h"
 
 #define MQTT_TLS_PORT 8883
+#define entropyPin A0  // Most supported boards do not require this ie: ESP32, nRF52, etc. as they will use a hardware RNG.
 
 // Re-read the time from the MPU this often, to correct millis() drift
 #define TIME_RESYNC_MS 3600000UL
@@ -184,6 +185,10 @@ void connect() {
 void setup() {
   Bridge.begin();
   Monitor.begin();
+#if USE_LWIP == 1
+  // When using lwIP, this seed randomizes port and sequence numbers. Use a true RNG if possible
+  srand(analogRead(entropyPin));
+#endif
 
   if (syncTimeFromMPU(60000)) {
     String dateTime;
