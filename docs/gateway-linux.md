@@ -203,15 +203,16 @@ If you want this to persist, use your distro’s preferred firewall persistence 
 
 ## Optional: TCP buffer tuning (throughput)
 
-To maximize throughput between Raspberry Pi or other Linux devices, you can set TCP buffer sizes. To make these changes permanent, edit `/etc/sysctl.conf`.
+To maximize throughput between Raspberry Pi or other Linux devices, you can set TCP buffer sizes. These changes need to be run each boot after bringing up the tun_nrf24 interface
 
 ```bash
-sudo sysctl net.ipv4.tcp_wmem="1500 1500 1500"
-sudo sysctl net.ipv4.tcp_rmem="1500 1500 1500"
+sudo ip route replace 10.10.2.0/24 dev tun_nrf24 proto kernel scope link src 10.10.2.2 \
+    mtu lock 1500 advmss 1460 window 1460 \
+    initcwnd 1 cwnd lock 1 initrwnd 1 quickack 1
 ```
 
 > [!warning]
-> These commands can severely impact other network functionality. Run `sudo sysctl net.ipv4.tcp_wmem` and `sudo sysctl net.ipv4.tcp_rmem` first to record defaults so they can be restored.
+> Make sure to change your network and IP address in the above commands to your configured settings
 
 ---
 
